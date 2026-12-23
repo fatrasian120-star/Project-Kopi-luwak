@@ -17,7 +17,7 @@ jobs:
           test -n "$Z" || { echo "File zip belum diunggah ke repo"; exit 1; }
           unzip -oq "$Z" -d work
       - name: Pasang alat
-        run: sudo apt-get update && sudo apt-get install -y blender python3-pil python3-numpy fonts-dejavu
+        run: sudo apt-get update && sudo apt-get install -y blender python3-pil python3-numpy python3-scipy fonts-dejavu
       - name: Render
         working-directory: work
         env:
@@ -39,19 +39,3 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unzip
-        run: unzip -oq "$(ls *.zip | head -n1)" -d work
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: frames-*
-          path: work/out
-          merge-multiple: true
-      - name: Pasang ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Gabungkan video dan suara
-        working-directory: work
-        run: |
-          ffmpeg -framerate 24 -i out/f%05d.png -i narasi.wav -vf "hqdn3d=1.5:1.5:3:3,scale=1080:1920:flags=lanczos" -af apad -shortest -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k short_kopi_luwak.mp4
-      - uses: actions/upload-artifact@v4
-        with:
-          name: VIDEO-FINAL
-          path: work/short_kopi_luwak.mp4
