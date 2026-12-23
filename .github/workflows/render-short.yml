@@ -1,0 +1,57 @@
+name: render-short
+on: workflow_dispatch
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip
+        run: |
+          Z=$(ls *.zip | head -n1)
+          test -n "$Z" || { echo "File zip belum diunggah ke repo"; exit 1; }
+          unzip -oq "$Z" -d work
+      - name: Pasang alat
+        run: sudo apt-get update && sudo apt-get install -y blender python3-pil python3-numpy python3-scipy fonts-dejavu
+      - name: Render
+        working-directory: work
+        env:
+          WIDTH: "720"
+          SAMPLES: "20"
+        run: |
+          read A B < <(/usr/bin/python3 -c "import timeline as T,math;s=math.ceil(T.N/20);p=${{ matrix.part }};print(p*s,min(T.N,(p+1)*s))")
+          /usr/bin/python3 art.py $A $B
+          blender -b --factory-startup -noaudio --python-exit-code 1 --python scene.py -- $A $B > log.txt || { tail -50 log.txt; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.part }}
+          path: work/out/*.png
+          retention-days: 3
+
+  gabung:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip
+        run: unzip -oq "$(ls *.zip | head -n1)" -d work
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: work/out
+          merge-multiple: true
+      - name: Pasang ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Gabungkan video dan suara
+        working-directory: work
+        run: |
+          ffmpeg -framerate 24 -i out/f%05d.png -i narasi.wav -vf "hqdn3d=1.5:1.5:3:3,scale=1080:1920:flags=lanczos" -af apad -shortest -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k short_kopi_luwak.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VIDEO-FINAL
+          path: work/short_kopi_luwak.mp4
