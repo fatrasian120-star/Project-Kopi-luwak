@@ -12,25 +12,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unzip
-        run: |
-          Z=$(ls *.zip | head -n1)
-          test -n "$Z" || { echo "File zip belum diunggah ke repo"; exit 1; }
-          unzip -oq "$Z" -d work
+        run: unzip -oq "$(ls *.zip | head -n1)" -d work
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - name: Pasang alat
-        run: sudo apt-get update && sudo apt-get install -y blender python3-pil python3-numpy python3-scipy fonts-dejavu
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxrender1 libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libxxf86vm1 libxfixes3
+          pip install bpy==4.2.0 "numpy<2"
       - name: Render
         working-directory: work
         env:
-          WIDTH: "720"
-          SAMPLES: "20"
-        run: |
-          read A B < <(/usr/bin/python3 -c "import timeline as T,math;s=math.ceil(T.N/20);p=${{ matrix.part }};print(p*s,min(T.N,(p+1)*s))")
-          /usr/bin/python3 art.py $A $B
-          blender -b --factory-startup -noaudio --python-exit-code 1 --python scene.py -- $A $B > log.txt || { tail -50 log.txt; exit 1; }
+          WIDTH: "540"
+          SAMPLES: "12"
+        run: python render.py ${{ matrix.part }} 20
       - uses: actions/upload-artifact@v4
         with:
           name: frames-${{ matrix.part }}
-          path: work/out/*.png
+          path: work/out/f?????.png
           retention-days: 3
 
   gabung:
@@ -50,8 +50,8 @@ jobs:
       - name: Gabungkan video dan suara
         working-directory: work
         run: |
-          ffmpeg -framerate 24 -i out/f%05d.png -i narasi.wav -vf "hqdn3d=1.5:1.5:3:3,scale=1080:1920:flags=lanczos" -af apad -shortest -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k short_kopi_luwak.mp4
+          ffmpeg -framerate 24 -i out/f%05d.png -i narasi.wav -vf "scale=1080:1920:flags=lanczos,unsharp=5:5:0.5" -af apad -shortest -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k video.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: VIDEO-FINAL
-          path: work/short_kopi_luwak.mp4
+          path: work/video.mp4
